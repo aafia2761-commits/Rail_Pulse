@@ -1,0 +1,1966 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAIL PULSE | Smart Train Arrival Forecast</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Clean Range Slider Styling */
+    input[type='range'] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type='range']::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #22d3ee;
+      cursor: pointer;
+      border: 3px solid #0f172a;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.6);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type='range']::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background: #67e8f9;
+    }
+    @keyframes pulseBeacon {
+      0% { transform: scale(0.95); opacity: 0.85; }
+      70% { transform: scale(1.95); opacity: 0; }
+      100% { transform: scale(1.95); opacity: 0; }
+    }
+    .train-beacon::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      background-color: #22d3ee;
+      animation: pulseBeacon 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+      z-index: 0;
+    }
+    .subtle-dots {
+      background-image: radial-gradient(rgba(148, 163, 184, 0.1) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-cyan-400 selection:text-slate-950">
+
+  <!-- ======================================================================= -->
+  <!-- TOP NAVIGATION & 4-STEP PROGRESS BAR                                    -->
+  <!-- ======================================================================= -->
+  <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      
+      <!-- Brand Identity & Live Status -->
+      <div class="flex items-center justify-between gap-3">
+        <button type="button" onclick="goToStep(1)" class="flex items-center gap-3 text-left group">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-slate-950 shadow-md shadow-cyan-500/20 shrink-0">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="3" width="16" height="14" rx="3" />
+              <path d="M4 11h16M12 3v8M8 17l-2 4M16 17l2 4" />
+              <circle cx="8.5" cy="14" r="1" fill="currentColor" />
+              <circle cx="15.5" cy="14" r="1" fill="currentColor" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-lg font-extrabold tracking-tight text-white group-hover:text-cyan-300 transition">
+                RAIL PULSE
+              </span>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                Live GPS Feed
+              </span>
+            </div>
+            <p class="text-xs text-slate-400">Easy & Accurate Train Arrival Forecast</p>
+          </div>
+        </button>
+
+        <!-- Mobile User Badge & Sign Out -->
+        <div id="mobile-user-actions" class="hidden lg:hidden items-center gap-2">
+          <span id="mobile-user-label" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-cyan-300 border border-slate-700">Passenger</span>
+          <button type="button" onclick="signOutUser()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+            Exit
+          </button>
+        </div>
+      </div>
+
+      <!-- 4-Step Visual Stepper Bar -->
+      <nav aria-label="4-Step Guided Navigation" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 lg:pb-0">
+        <button type="button" id="stepper-btn-1" onclick="goToStep(1)"
+          class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition border">
+          <span id="stepper-num-1" class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-extrabold">1</span>
+          <span>Step 1: Sign In</span>
+        </button>
+
+        <svg class="w-4 h-4 text-slate-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polyline points="9 18 15 12 9 6" />
+        </svg>
+
+        <button type="button" id="stepper-btn-2" onclick="goToStep(2)"
+          class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition border">
+          <span id="stepper-num-2" class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-extrabold">2</span>
+          <span>Step 2: Live Train List</span>
+        </button>
+
+        <svg class="w-4 h-4 text-slate-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polyline points="9 18 15 12 9 6" />
+        </svg>
+
+        <button type="button" id="stepper-btn-3" onclick="goToStep(3)"
+          class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition border">
+          <span id="stepper-num-3" class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-extrabold">3</span>
+          <span>Step 3: Arrival Forecast &amp; Map</span>
+        </button>
+
+        <svg class="w-4 h-4 text-slate-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polyline points="9 18 15 12 9 6" />
+        </svg>
+
+        <button type="button" id="stepper-btn-4" onclick="goToStep(4)"
+          class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition border">
+          <span id="stepper-num-4" class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-extrabold">4</span>
+          <span>Step 4: What-If Simulator</span>
+        </button>
+      </nav>
+
+      <!-- Desktop User Role & Clock -->
+      <div id="desktop-user-actions" class="hidden lg:flex items-center gap-3 shrink-0">
+        <div class="text-right">
+          <p id="desktop-user-name" class="text-xs font-bold text-white">Guest Visitor</p>
+          <p id="desktop-user-role" class="text-[11px] text-slate-400">Select a role in Step 1</p>
+        </div>
+        <button id="desktop-signout-btn" type="button" onclick="signOutUser()"
+          class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 transition">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================= -->
+  <!-- PAGE 1: SIMPLE SIGN-IN & ROLE SELECTION (#login)                        -->
+  <!-- ======================================================================= -->
+  <section id="page-login" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col justify-between gap-8 subtle-dots">
+    
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      
+      <!-- Left 5 Columns: Friendly Visual Infographic ("How RAIL PULSE Works") -->
+      <div class="lg:col-span-5 bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/50 rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl flex flex-col justify-between space-y-6">
+        <div class="space-y-3">
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-bold">
+            Smart Arrival Prediction
+          </span>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-white leading-tight">
+            Know Exactly When Your Train Will Arrive
+          </h1>
+          <p class="text-sm text-slate-300 leading-relaxed">
+            Standard train apps simply add current delay to every future stop. <strong class="text-white">RAIL PULSE</strong> calculates how much time your train can realistically make up along the route.
+          </p>
+        </div>
+
+        <!-- 3-Step Visual Infographic -->
+        <div class="space-y-3 pt-2">
+          <p class="text-xs font-bold uppercase tracking-wider text-cyan-400">How It Works in 3 Simple Steps</p>
+          
+          <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 flex items-start gap-3.5">
+            <div class="w-9 h-9 rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 flex items-center justify-center font-extrabold text-sm shrink-0">
+              1
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-white">Live GPS Train Speed</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Reads real-time engine speed and exact location between stations.</p>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 flex items-start gap-3.5">
+            <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center justify-center font-extrabold text-sm shrink-0">
+              2
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-white">Weather &amp; Track Conditions</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Checks rain, fog, busy junctions, and built-in schedule buffer time.</p>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 flex items-start gap-3.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center justify-center font-extrabold text-sm shrink-0">
+              3
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-white">Accurate Arrival Time</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Delivers a reliable arrival time accurate within ±3 minutes.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right 7 Columns: Role Selection & Easy Sign-In -->
+      <div class="lg:col-span-7 bg-slate-900 rounded-3xl p-6 sm:p-9 border border-slate-800 shadow-xl flex flex-col justify-center space-y-6">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Step 1 of 4 • Welcome</span>
+          <h2 class="text-2xl font-extrabold text-white mt-1">Choose How You Want to Continue</h2>
+          <p class="text-sm text-slate-400 mt-1">Use one of the instant buttons below, or sign in with your details.</p>
+        </div>
+
+        <!-- Instant One-Click Demo Buttons (Prominent & Friendly) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <button type="button" onclick="instantLogin('PASSENGER', 'Guest Passenger')"
+            class="p-4 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 text-left shadow-lg shadow-cyan-500/20 transition group">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider bg-slate-950/20 px-2.5 py-0.5 rounded-full">Instant Access</span>
+              <span class="text-lg">🧳</span>
+            </div>
+            <p class="text-base font-extrabold mt-2.5">Continue as Passenger</p>
+            <p class="text-xs font-medium text-slate-900/90 mt-1">Check live train arrival times, routes &amp; platform stops</p>
+          </button>
+
+          <button type="button" onclick="instantLogin('STAFF', 'Control Staff #104')"
+            class="p-4 rounded-2xl bg-slate-800 hover:bg-slate-700/90 border-2 border-cyan-500/40 hover:border-cyan-400 text-left shadow-lg transition group">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-cyan-300 bg-cyan-500/15 px-2.5 py-0.5 rounded-full">Instant Access</span>
+              <span class="text-lg">🚆</span>
+            </div>
+            <p class="text-base font-extrabold text-white mt-2.5">Continue as Railway Staff</p>
+            <p class="text-xs text-slate-300 mt-1">Monitor all running trains, track alerts &amp; test delay scenarios</p>
+          </button>
+        </div>
+
+        <div class="relative flex items-center py-1">
+          <div class="flex-grow border-t border-slate-800"></div>
+          <span class="flex-shrink mx-3 text-xs font-semibold text-slate-500">OR SIGN IN WITH YOUR ID / TICKET</span>
+          <div class="flex-grow border-t border-slate-800"></div>
+        </div>
+
+        <!-- Role Toggle + Clean Sign-In Form -->
+        <form onsubmit="handleCustomLogin(event)" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" id="role-btn-passenger" onclick="selectRoleChoice('PASSENGER')"
+              class="py-2.5 px-3 rounded-xl text-xs font-bold border-2 transition flex items-center justify-center gap-2">
+              <span>🧳</span> Train Passenger
+            </button>
+            <button type="button" id="role-btn-staff" onclick="selectRoleChoice('STAFF')"
+              class="py-2.5 px-3 rounded-xl text-xs font-bold border-2 transition flex items-center justify-center gap-2">
+              <span>🚆</span> Railway Control Staff
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label id="signin-id-label" for="signin-id-input" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                Your Name or 10-Digit PNR Number
+              </label>
+              <input id="signin-id-input" type="text" required value="PNR-4519820"
+                class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-cyan-400" />
+            </div>
+            <div>
+              <label id="signin-pin-label" for="signin-pin-input" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                Train Number or PIN
+              </label>
+              <input id="signin-pin-input" type="text" required value="12675"
+                class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-cyan-400" />
+            </div>
+          </div>
+
+          <button type="submit"
+            class="w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-sm border border-slate-700 transition">
+            Sign In &amp; View Live Trains
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Bottom Step Navigation Bar -->
+    <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 flex items-center justify-between gap-4">
+      <div class="text-xs text-slate-400">
+        <span class="font-bold text-slate-200">Step 1 of 4:</span> Sign in or pick a quick demo role to begin.
+      </div>
+      <button type="button" onclick="goToStep(2)"
+        class="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md transition flex items-center gap-2 shrink-0">
+        <span>Next Step: Live Train List</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="5" y1="12" x2="19" y2="12" />
+          <polyline points="12 5 19 12 12 19" />
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- PAGE 2: LIVE TRAIN OVERVIEW (#fleet)                                    -->
+  <!-- ======================================================================= -->
+  <main id="page-fleet" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col justify-between gap-6">
+    
+    <div class="space-y-6">
+      <!-- Page Header -->
+      <div class="bg-slate-900 rounded-2xl p-5 border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Step 2 of 4 • Live Train Overview</span>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-white mt-1">All Running Express Trains</h1>
+          <p class="text-sm text-slate-400 mt-0.5">Compare standard timetable estimates against our Smart AI arrival times. Click any train to inspect its route map.</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs bg-slate-950 px-3.5 py-2.5 rounded-xl border border-slate-800 shrink-0">
+          <span class="text-slate-400">Live Clock:</span>
+          <span id="fleet-live-clock" class="font-mono font-bold text-cyan-300">10:14:00</span>
+        </div>
+      </div>
+
+      <!-- 4 Plain-English Summary Cards -->
+      <section aria-label="Live Train Summary" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-900 rounded-2xl p-4 border border-slate-800 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-slate-400">Trains Running Live</p>
+            <p class="text-2xl font-extrabold text-white mt-1">6 Trains</p>
+            <p class="text-xs text-emerald-400 mt-1">All GPS trackers active</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-cyan-500/15 text-cyan-300 flex items-center justify-center text-xl">
+            🚆
+          </div>
+        </div>
+
+        <div class="bg-slate-900 rounded-2xl p-4 border border-slate-800 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-slate-400">Forecast Accuracy</p>
+            <p class="text-2xl font-extrabold text-emerald-400 mt-1">Within 3 mins</p>
+            <p class="text-xs text-slate-400 mt-1">4x more accurate than standard</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-300 flex items-center justify-center text-xl">
+            🎯
+          </div>
+        </div>
+
+        <div class="bg-slate-900 rounded-2xl p-4 border border-slate-800 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-slate-400">Average Time Recovered</p>
+            <p class="text-2xl font-extrabold text-cyan-300 mt-1">13.5 mins</p>
+            <p class="text-xs text-slate-400 mt-1">Saved using built-in schedule buffer</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-blue-500/15 text-blue-300 flex items-center justify-center text-xl">
+            ⏱️
+          </div>
+        </div>
+
+        <div class="bg-slate-900 rounded-2xl p-4 border border-slate-800 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-slate-400">Weather / Track Alerts</p>
+            <p class="text-2xl font-extrabold text-amber-400 mt-1">3 Alerts</p>
+            <p class="text-xs text-slate-400 mt-1">Rain &amp; busy junction monitoring</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-300 flex items-center justify-center text-xl">
+            🌦️
+          </div>
+        </div>
+      </section>
+
+      <!-- Search & Simple Status Filter Bar + Train Table -->
+      <section class="bg-slate-900 rounded-2xl border border-slate-800 shadow-lg overflow-hidden">
+        <div class="p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white">Select a Train to View Details</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Search by train number, train name, or city</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Easy Search Box -->
+            <div class="relative flex-1 sm:w-64">
+              <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input id="fleet-search" type="text" placeholder="Search train or station..." oninput="renderFleetTable()"
+                class="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            </div>
+
+            <!-- Simple Status Dropdown -->
+            <select id="fleet-status-filter" onchange="renderFleetTable()"
+              class="px-3 py-2 text-xs font-semibold rounded-xl bg-slate-950 border border-slate-700 text-slate-200 focus:outline-none focus:border-cyan-400">
+              <option value="ALL">All Trains (6)</option>
+              <option value="ON_TIME">On Time</option>
+              <option value="MAKING_UP">Making Up Time</option>
+              <option value="DELAYED">Delayed</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-950/80 text-xs font-bold text-slate-400 border-b border-slate-800">
+                <th class="py-3.5 px-4">Train Number &amp; Name</th>
+                <th class="py-3.5 px-3">Current Location &amp; Speed</th>
+                <th class="py-3.5 px-3 text-center">Scheduled Arrival</th>
+                <th class="py-3.5 px-3 text-center">Standard Estimate</th>
+                <th class="py-3.5 px-3 text-center">Smart AI Arrival</th>
+                <th class="py-3.5 px-3 text-center">Time Saved</th>
+                <th class="py-3.5 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="fleet-table-body" class="divide-y divide-slate-800/80 text-xs sm:text-sm">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Step Navigation Bar -->
+    <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+      <button type="button" onclick="goToStep(1)"
+        class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm border border-slate-700 transition flex items-center gap-2">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="19" y1="12" x2="5" y2="12" />
+          <polyline points="12 19 5 12 12 5" />
+        </svg>
+        <span>Previous Step: Sign In</span>
+      </button>
+
+      <button type="button" onclick="goToStep(3)"
+        class="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
+        <span>Next Step: Arrival Forecast &amp; Map</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="5" y1="12" x2="19" y2="12" />
+          <polyline points="12 5 19 12 12 19" />
+        </svg>
+      </button>
+    </div>
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- PAGE 3: TRAIN ARRIVAL FORECAST & VISUAL ROUTE MAP (#forecast)           -->
+  <!-- ======================================================================= -->
+  <main id="page-forecast" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col justify-between gap-6">
+    
+    <div class="space-y-6">
+      <!-- Top Train Switcher Header -->
+      <div class="bg-slate-900 rounded-2xl p-5 border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Step 3 of 4 • Arrival Forecast &amp; Route Map</span>
+          <h1 id="p3-train-heading" class="text-xl sm:text-2xl font-extrabold text-white mt-1">12675 — Kovai SF Express</h1>
+          <p id="p3-train-route" class="text-sm text-slate-300 mt-0.5">MGR Chennai Central → Coimbatore Jn</p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <label for="p3-train-switcher" class="text-xs font-bold text-slate-400">Switch Train:</label>
+          <select id="p3-train-switcher" onchange="changeActiveTrain(this.value)"
+            class="px-3.5 py-2.5 text-xs sm:text-sm font-bold rounded-xl bg-slate-950 border border-cyan-500/40 text-cyan-300 focus:outline-none focus:border-cyan-400">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+      </div>
+
+      <!-- 4 Large Plain-English Arrival Cards -->
+      <section aria-label="Arrival Time Comparison" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
+          <span class="text-xs font-bold text-slate-400">1. Scheduled Arrival</span>
+          <p id="p3-card-scheduled" class="text-3xl font-extrabold font-mono text-white mt-2">14:05</p>
+          <p id="p3-card-dest" class="text-xs text-slate-400 mt-1.5">Official timetable at Coimbatore</p>
+        </div>
+
+        <div class="bg-slate-900 rounded-2xl p-5 border border-amber-500/30">
+          <span class="text-xs font-bold text-amber-300">2. Standard Estimate</span>
+          <p id="p3-card-standard" class="text-3xl font-extrabold font-mono text-amber-300 mt-2">14:27</p>
+          <p id="p3-card-standard-sub" class="text-xs text-amber-200/80 mt-1.5">Assumes +22 mins delay stays fixed</p>
+        </div>
+
+        <div class="bg-gradient-to-br from-cyan-500/20 to-blue-600/10 rounded-2xl p-5 border-2 border-cyan-400 shadow-lg shadow-cyan-500/10">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-cyan-300">3. Smart AI Arrival</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-cyan-400 text-slate-950">Recommended</span>
+          </div>
+          <p id="p3-card-smart" class="text-3xl font-extrabold font-mono text-white mt-2">14:12</p>
+          <p id="p3-card-smart-sub" class="text-xs text-cyan-200 mt-1.5">Accurate within ±3 mins</p>
+        </div>
+
+        <div class="bg-slate-900 rounded-2xl p-5 border border-emerald-500/30">
+          <span class="text-xs font-bold text-emerald-400">4. Time Saved</span>
+          <p id="p3-card-saved" class="text-3xl font-extrabold font-mono text-emerald-400 mt-2">15 mins</p>
+          <p id="p3-card-saved-sub" class="text-xs text-emerald-200/80 mt-1.5">Earlier than standard estimate</p>
+        </div>
+      </section>
+
+      <!-- Visual Route Progress Infographic -->
+      <section class="bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-800 shadow-lg space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Visual Route Progress Map</h2>
+            <p class="text-xs text-slate-400">See completed stops, live GPS train position, and upcoming signal status</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
+            <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>Clear Track</span>
+            <span class="flex items-center gap-1.5 text-amber-400"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Slow Ahead</span>
+            <span class="flex items-center gap-1.5 text-rose-400"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>Caution</span>
+            <span class="flex items-center gap-1.5 text-cyan-300"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>Live Train</span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto pb-2">
+          <div id="p3-route-infographic" class="min-w-[640px] pt-6 pb-4 px-4">
+            <!-- Rendered dynamically via JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- Easy-to-Read Delay Trend Chart (Canvas) -->
+      <section class="bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-800 shadow-lg space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">How Delay Changes Along the Route</h2>
+            <p class="text-xs text-slate-400">Notice how the blue Smart AI line drops closer to zero as the train makes up time</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-4 text-xs font-semibold">
+            <span class="flex items-center gap-2 text-amber-300">
+              <span class="w-5 h-0.5 border-t-2 border-dashed border-amber-400 inline-block"></span> Standard Estimate (Flat)
+            </span>
+            <span class="flex items-center gap-2 text-cyan-300">
+              <span class="w-5 h-1 rounded bg-cyan-400 inline-block"></span> Smart AI Forecast (Improving)
+            </span>
+          </div>
+        </div>
+
+        <div class="w-full h-64 sm:h-72 relative bg-slate-950/60 rounded-2xl p-2 border border-slate-800/80">
+          <canvas id="p3-delay-canvas" class="w-full h-full block"></canvas>
+        </div>
+      </section>
+
+      <!-- Station-by-Station Timetable -->
+      <section class="bg-slate-900 rounded-2xl border border-slate-800 shadow-lg overflow-hidden">
+        <div class="p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Station-by-Station Arrival Timetable</h2>
+            <p class="text-xs text-slate-400">Clear arrival predictions for every major stop on this route</p>
+          </div>
+          <button type="button" onclick="downloadTimetableCSV()"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Download Timetable (CSV)</span>
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-950/80 text-xs font-bold text-slate-400 border-b border-slate-800">
+                <th class="py-3.5 px-4">Station Name</th>
+                <th class="py-3.5 px-3 text-right">Distance</th>
+                <th class="py-3.5 px-3 text-center">Scheduled</th>
+                <th class="py-3.5 px-3 text-center">Standard Estimate</th>
+                <th class="py-3.5 px-3 text-center">Smart AI Arrival</th>
+                <th class="py-3.5 px-4 text-right">Current Status</th>
+              </tr>
+            </thead>
+            <tbody id="p3-station-tbody" class="divide-y divide-slate-800/80 text-xs sm:text-sm">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Step Navigation Bar -->
+    <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+      <button type="button" onclick="goToStep(2)"
+        class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm border border-slate-700 transition flex items-center gap-2">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="19" y1="12" x2="5" y2="12" />
+          <polyline points="12 19 5 12 12 5" />
+        </svg>
+        <span>Previous Step: Live Train List</span>
+      </button>
+
+      <button type="button" onclick="goToStep(4)"
+        class="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
+        <span>Test What-If Scenarios (Page 4)</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="5" y1="12" x2="19" y2="12" />
+          <polyline points="12 5 19 12 12 19" />
+        </svg>
+      </button>
+    </div>
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- PAGE 4: INTERACTIVE "WHAT-IF" DELAY SIMULATOR (#simulator)              -->
+  <!-- ======================================================================= -->
+  <main id="page-simulator" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col justify-between gap-6">
+    
+    <div class="space-y-6">
+      <!-- Page Header -->
+      <div class="bg-slate-900 rounded-2xl p-5 border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Step 4 of 4 • Interactive What-If Simulator</span>
+          <h1 id="p4-heading" class="text-xl sm:text-2xl font-extrabold text-white mt-1">Test How Weather, Traffic &amp; Speed Change Arrival Time</h1>
+          <p class="text-sm text-slate-400 mt-0.5">Adjust any slider or button on the left to immediately see how it affects your final arrival.</p>
+        </div>
+
+        <div class="flex items-center gap-2.5 shrink-0">
+          <select id="p4-train-switcher" onchange="changeActiveTrain(this.value)"
+            class="px-3 py-2 text-xs sm:text-sm font-bold rounded-xl bg-slate-950 border border-cyan-500/40 text-cyan-300 focus:outline-none">
+            <!-- Populated dynamically -->
+          </select>
+          <button type="button" onclick="resetSimulatorToLive()"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+            Reset to Live
+          </button>
+        </div>
+      </div>
+
+      <!-- 2-Column Simulator Layout -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- Left 6 Columns: Plain-English Controls -->
+        <section class="lg:col-span-6 bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-800 shadow-lg space-y-6">
+          <h2 class="text-base sm:text-lg font-bold text-white border-b border-slate-800 pb-3">
+            1. Adjust Conditions Along the Route
+          </h2>
+
+          <!-- Control 1: Current Delay Slider -->
+          <div class="space-y-2">
+            <div class="flex justify-between items-center text-sm">
+              <label for="sim-delay" class="font-bold text-slate-200">Current Delay</label>
+              <span id="sim-delay-val" class="font-mono font-extrabold text-cyan-300 bg-cyan-500/15 px-2.5 py-0.5 rounded-lg">22 mins late</span>
+            </div>
+            <input id="sim-delay" type="range" min="0" max="120" value="22" oninput="updateSimulator()" class="w-full bg-slate-800" />
+            <div class="flex justify-between text-xs text-slate-400">
+              <span>0 mins (On Time)</span>
+              <span>60 mins (1 hr)</span>
+              <span>120 mins (2 hrs)</span>
+            </div>
+          </div>
+
+          <!-- Control 2: Weather Conditions -->
+          <div class="space-y-2">
+            <label class="block text-sm font-bold text-slate-200">Weather Conditions</label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" data-sim-weather="CLEAR" onclick="setSimWeather('CLEAR')"
+                class="sim-weather-btn p-3 rounded-xl text-xs sm:text-sm font-bold border text-left flex items-center gap-2.5 transition">
+                <span class="text-base">☀️</span> Clear Sky
+              </button>
+              <button type="button" data-sim-weather="MONSOON" onclick="setSimWeather('MONSOON')"
+                class="sim-weather-btn p-3 rounded-xl text-xs sm:text-sm font-bold border text-left flex items-center gap-2.5 transition">
+                <span class="text-base">🌧️</span> Heavy Rain
+              </button>
+              <button type="button" data-sim-weather="FOG" onclick="setSimWeather('FOG')"
+                class="sim-weather-btn p-3 rounded-xl text-xs sm:text-sm font-bold border text-left flex items-center gap-2.5 transition">
+                <span class="text-base">🌫️</span> Dense Fog
+              </button>
+              <button type="button" data-sim-weather="BUCKLING" onclick="setSimWeather('BUCKLING')"
+                class="sim-weather-btn p-3 rounded-xl text-xs sm:text-sm font-bold border text-left flex items-center gap-2.5 transition">
+                <span class="text-base">🌡️</span> Extreme Heat
+              </button>
+            </div>
+          </div>
+
+          <!-- Control 3: Track Traffic Ahead -->
+          <div class="space-y-1.5">
+            <label for="sim-traffic" class="block text-sm font-bold text-slate-200">Track Traffic Ahead</label>
+            <select id="sim-traffic" onchange="updateSimulator()"
+              class="w-full px-3.5 py-2.5 text-sm font-medium rounded-xl bg-slate-950 border border-slate-700 text-slate-200 focus:outline-none focus:border-cyan-400">
+              <option value="LOW">Clear Track — Green signals all the way (Saves 4 mins)</option>
+              <option value="MODERATE" selected>Normal Traffic — Standard spacing between trains</option>
+              <option value="HIGH_JUNCTION">Busy Junction — Waiting for crossing trains (+11 mins)</option>
+            </select>
+          </div>
+
+          <!-- Control 4: Speed Limit Zones -->
+          <div class="space-y-1.5">
+            <label for="sim-speed-limit" class="block text-sm font-bold text-slate-200">Speed Limit Zones</label>
+            <select id="sim-speed-limit" onchange="updateSimulator()"
+              class="w-full px-3.5 py-2.5 text-sm font-medium rounded-xl bg-slate-950 border border-slate-700 text-slate-200 focus:outline-none focus:border-cyan-400">
+              <option value="NONE" selected>Normal Full Speed — No track work slowdowns</option>
+              <option value="PSR_45">Moderate Slowdown (45 km/h) — Bridge or curve caution (+6 mins)</option>
+              <option value="PSR_20">Heavy Slowdown (20 km/h) — Track maintenance zone (+13 mins)</option>
+            </select>
+          </div>
+
+          <!-- Control 5: Station Stop Speed -->
+          <div class="space-y-2">
+            <div class="flex justify-between items-center text-sm">
+              <label for="sim-stops" class="font-bold text-slate-200">Station Stop Speed</label>
+              <span id="sim-stops-val" class="font-semibold text-emerald-400 text-xs">Quick Stops (Saves 1.5m/stop)</span>
+            </div>
+            <input id="sim-stops" type="range" min="-1" max="1" step="1" value="-1" oninput="updateSimulator()" class="w-full bg-slate-800" />
+            <div class="flex justify-between text-xs text-slate-400">
+              <span>Quick Stops</span>
+              <span>Normal Stops</span>
+              <span>Crowded Station Delays</span>
+            </div>
+          </div>
+
+          <!-- Control 6: Use Extra Recovery Speed Toggle -->
+          <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-4">
+            <div>
+              <p class="text-sm font-bold text-white">Use Extra Recovery Speed</p>
+              <p class="text-xs text-slate-400 mt-0.5">Allows the driver to safely use extra schedule buffer time to catch up</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input id="sim-recovery-toggle" type="checkbox" checked onchange="updateSimulator()" class="sr-only peer" />
+              <div class="w-12 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
+            </label>
+          </div>
+        </section>
+
+        <!-- Right 6 Columns: Live Before vs After Impact & Factor Bar Infographic -->
+        <section class="lg:col-span-6 space-y-6">
+          
+          <!-- Before vs. After Arrival Comparison Card -->
+          <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/50 rounded-2xl p-5 sm:p-6 border border-slate-800 shadow-lg space-y-5">
+            <h2 class="text-base sm:text-lg font-bold text-white border-b border-slate-800 pb-3">
+              2. Live Arrival Impact Summary
+            </h2>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div class="bg-slate-950/80 rounded-xl p-4 border border-slate-800">
+                <span class="text-xs font-semibold text-slate-400">Scheduled Time</span>
+                <p id="sim-res-scheduled" class="text-2xl font-extrabold font-mono text-white mt-1.5">14:05</p>
+                <span class="text-[11px] text-slate-500 mt-1 block">Original Timetable</span>
+              </div>
+
+              <div class="bg-slate-950/80 rounded-xl p-4 border border-amber-500/30">
+                <span class="text-xs font-semibold text-amber-300">Before (Standard)</span>
+                <p id="sim-res-before" class="text-2xl font-extrabold font-mono text-amber-300 mt-1.5">14:27</p>
+                <span id="sim-res-before-sub" class="text-[11px] text-amber-200/80 mt-1 block">+22 mins late</span>
+              </div>
+
+              <div class="bg-cyan-500/15 rounded-xl p-4 border-2 border-cyan-400">
+                <span class="text-xs font-extrabold text-cyan-300">After (Simulated AI)</span>
+                <p id="sim-res-after" class="text-2xl font-extrabold font-mono text-white mt-1.5">14:12</p>
+                <span id="sim-res-after-sub" class="text-[11px] text-cyan-200 mt-1 block">+7 mins late (±3m)</span>
+              </div>
+            </div>
+
+            <!-- Plain-English Headline Verdict -->
+            <div id="sim-verdict-box" class="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-between gap-3">
+              <div>
+                <p id="sim-verdict-title" class="text-sm font-extrabold text-emerald-300">You Arrive 15 Minutes Earlier Than Standard Estimate</p>
+                <p id="sim-verdict-desc" class="text-xs text-slate-300 mt-0.5">Extra recovery speed and quick station stops successfully absorb most of the delay.</p>
+              </div>
+              <span id="sim-verdict-badge" class="text-lg font-extrabold font-mono text-emerald-300 shrink-0">-15m</span>
+            </div>
+          </div>
+
+          <!-- Horizontal Bar Infographic: "What Affects Your Arrival Time?" -->
+          <div class="bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-800 shadow-lg space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base sm:text-lg font-bold text-white">What Affects Your Arrival Time?</h3>
+                <p class="text-xs text-slate-400">See exactly how many minutes each factor saves or adds</p>
+              </div>
+            </div>
+
+            <div id="sim-factors-infographic" class="space-y-4 pt-1">
+              <!-- Populated dynamically via JS -->
+            </div>
+          </div>
+
+        </section>
+      </div>
+    </div>
+
+    <!-- Bottom Step Navigation Bar -->
+    <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+      <button type="button" onclick="goToStep(3)"
+        class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm border border-slate-700 transition flex items-center gap-2">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="19" y1="12" x2="5" y2="12" />
+          <polyline points="12 19 5 12 12 5" />
+        </svg>
+        <span>Previous Step: Arrival Forecast &amp; Map</span>
+      </button>
+
+      <button type="button" onclick="goToStep(2)"
+        class="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
+        <span>Back to All Live Trains (Page 2)</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="5" y1="12" x2="19" y2="12" />
+          <polyline points="12 5 19 12 12 19" />
+        </svg>
+      </button>
+    </div>
+  </main>
+
+  <!-- Friendly Notification Toast -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-cyan-400/50 flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
+      <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+      <span id="toast-msg">Updated</span>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. LIVE TRAIN DATASET (ALL 6 TRAINS WITH PLAIN-ENGLISH DESCRIPTIONS)
+    // =========================================================================
+    const TRAINS = [
+      {
+        number: '12675',
+        name: 'Kovai SF Express',
+        origin: 'MGR Chennai Central',
+        destination: 'Coimbatore Jn',
+        destShort: 'Coimbatore',
+        engineType: 'High-Speed Electric Engine',
+        maxSpeed: 130,
+        liveSpeed: 106,
+        currentDelay: 22,
+        currentStationIndex: 3, // Past Salem Jn
+        progressBetweenStops: 0.48,
+        defaultWeather: 'CLEAR',
+        defaultTraffic: 'MODERATE',
+        stations: [
+          { code: 'MAS', name: 'MGR Chennai Central', dist: 0, sta: '06:10', buffer: 0, passed: true, actual: '06:10', signal: 'CLEAR' },
+          { code: 'AJJ', name: 'Arakkonam Jn', dist: 69, sta: '07:03', buffer: 2, passed: true, actual: '07:10', signal: 'CLEAR' },
+          { code: 'KPD', name: 'Katpadi Jn', dist: 130, sta: '07:53', buffer: 3, passed: true, actual: '08:11', signal: 'CLEAR' },
+          { code: 'SA',  name: 'Salem Jn', dist: 334, sta: '10:52', buffer: 4, passed: true, actual: '11:14', signal: 'CLEAR' },
+          { code: 'ED',  name: 'Erode Jn', dist: 396, sta: '11:50', buffer: 5, passed: false, signal: 'SLOW_AHEAD' },
+          { code: 'TUP', name: 'Tiruppur', dist: 446, sta: '12:33', buffer: 3, passed: false, signal: 'CLEAR' },
+          { code: 'CBE', name: 'Coimbatore Jn', dist: 497, sta: '14:05', buffer: 11, passed: false, signal: 'CLEAR' },
+        ],
+      },
+      {
+        number: '12623',
+        name: 'Thiruvananthapuram Mail',
+        origin: 'MGR Chennai Central',
+        destination: 'Thiruvananthapuram Central',
+        destShort: 'Thiruvananthapuram',
+        engineType: 'Electric Express Engine',
+        maxSpeed: 110,
+        liveSpeed: 88,
+        currentDelay: 38,
+        currentStationIndex: 2, // Past Salem Jn
+        progressBetweenStops: 0.62,
+        defaultWeather: 'MONSOON',
+        defaultTraffic: 'MODERATE',
+        stations: [
+          { code: 'MAS', name: 'MGR Chennai Central', dist: 0, sta: '19:45', buffer: 0, passed: true, actual: '19:45', signal: 'CLEAR' },
+          { code: 'KPD', name: 'Katpadi Jn', dist: 130, sta: '21:38', buffer: 3, passed: true, actual: '21:56', signal: 'CLEAR' },
+          { code: 'SA',  name: 'Salem Jn', dist: 334, sta: '00:32', buffer: 5, passed: true, actual: '01:10', signal: 'CLEAR' },
+          { code: 'ED',  name: 'Erode Jn', dist: 396, sta: '01:35', buffer: 5, passed: false, signal: 'CAUTION' },
+          { code: 'TCR', name: 'Thrissur', dist: 583, sta: '04:52', buffer: 6, passed: false, signal: 'SLOW_AHEAD' },
+          { code: 'ERS', name: 'Ernakulam Jn', dist: 657, sta: '06:25', buffer: 8, passed: false, signal: 'CLEAR' },
+          { code: 'TVC', name: 'Thiruvananthapuram', dist: 877, sta: '11:15', buffer: 15, passed: false, signal: 'CLEAR' },
+        ],
+      },
+      {
+        number: '12007',
+        name: 'Mysuru Shatabdi Express',
+        origin: 'MGR Chennai Central',
+        destination: 'Mysuru Jn',
+        destShort: 'Mysuru',
+        engineType: 'High-Speed Shatabdi Engine',
+        maxSpeed: 130,
+        liveSpeed: 121,
+        currentDelay: 6,
+        currentStationIndex: 1, // Past Katpadi Jn
+        progressBetweenStops: 0.72,
+        defaultWeather: 'CLEAR',
+        defaultTraffic: 'LOW',
+        stations: [
+          { code: 'MAS', name: 'MGR Chennai Central', dist: 0, sta: '06:00', buffer: 0, passed: true, actual: '06:00', signal: 'CLEAR' },
+          { code: 'KPD', name: 'Katpadi Jn', dist: 130, sta: '07:33', buffer: 2, passed: true, actual: '07:39', signal: 'CLEAR' },
+          { code: 'BWT', name: 'Bangarapet Jn', dist: 292, sta: '09:38', buffer: 4, passed: false, signal: 'CLEAR' },
+          { code: 'SBC', name: 'KSR Bengaluru', dist: 362, sta: '10:45', buffer: 6, passed: false, signal: 'SLOW_AHEAD' },
+          { code: 'MYA', name: 'Mandya', dist: 455, sta: '12:02', buffer: 2, passed: false, signal: 'CLEAR' },
+          { code: 'MYS', name: 'Mysuru Jn', dist: 500, sta: '13:00', buffer: 8, passed: false, signal: 'CLEAR' },
+        ],
+      },
+      {
+        number: '22639',
+        name: 'Alappuzha SF Express',
+        origin: 'MGR Chennai Central',
+        destination: 'Alappuzha',
+        destShort: 'Alappuzha',
+        engineType: 'Standard Electric Engine',
+        maxSpeed: 110,
+        liveSpeed: 79,
+        currentDelay: 48,
+        currentStationIndex: 2, // Past Coimbatore Jn
+        progressBetweenStops: 0.35,
+        defaultWeather: 'CLEAR',
+        defaultTraffic: 'HIGH_JUNCTION',
+        stations: [
+          { code: 'MAS', name: 'MGR Chennai Central', dist: 0, sta: '20:55', buffer: 0, passed: true, actual: '20:55', signal: 'CLEAR' },
+          { code: 'SA',  name: 'Salem Jn', dist: 334, sta: '01:45', buffer: 4, passed: true, actual: '02:19', signal: 'CLEAR' },
+          { code: 'CBE', name: 'Coimbatore Jn', dist: 497, sta: '04:25', buffer: 5, passed: true, actual: '05:13', signal: 'CLEAR' },
+          { code: 'PGT', name: 'Palakkad Jn', dist: 551, sta: '05:37', buffer: 4, passed: false, signal: 'CAUTION' },
+          { code: 'TCR', name: 'Thrissur', dist: 627, sta: '07:02', buffer: 5, passed: false, signal: 'SLOW_AHEAD' },
+          { code: 'ERS', name: 'Ernakulam Jn', dist: 701, sta: '08:35', buffer: 7, passed: false, signal: 'CLEAR' },
+          { code: 'ALLP', name: 'Alappuzha', dist: 758, sta: '09:50', buffer: 10, passed: false, signal: 'CLEAR' },
+        ],
+      },
+      {
+        number: '12673',
+        name: 'Cheran SF Express',
+        origin: 'MGR Chennai Central',
+        destination: 'Coimbatore Jn',
+        destShort: 'Coimbatore',
+        engineType: 'High-Speed Electric Engine',
+        maxSpeed: 130,
+        liveSpeed: 108,
+        currentDelay: 4,
+        currentStationIndex: 2, // Past Erode Jn
+        progressBetweenStops: 0.55,
+        defaultWeather: 'CLEAR',
+        defaultTraffic: 'MODERATE',
+        stations: [
+          { code: 'MAS', name: 'MGR Chennai Central', dist: 0, sta: '22:10', buffer: 0, passed: true, actual: '22:10', signal: 'CLEAR' },
+          { code: 'SA',  name: 'Salem Jn', dist: 334, sta: '02:47', buffer: 4, passed: true, actual: '02:51', signal: 'CLEAR' },
+          { code: 'ED',  name: 'Erode Jn', dist: 396, sta: '03:45', buffer: 4, passed: true, actual: '03:49', signal: 'CLEAR' },
+          { code: 'TUP', name: 'Tiruppur', dist: 446, sta: '04:33', buffer: 3, passed: false, signal: 'CLEAR' },
+          { code: 'CBE', name: 'Coimbatore Jn', dist: 497, sta: '06:00', buffer: 10, passed: false, signal: 'CLEAR' },
+        ],
+      },
+      {
+        number: '12601',
+        name: 'Mangaluru Central Mail',
+        origin: 'MGR Chennai Central',
+        destination: 'Mangaluru Central',
+        destShort: 'Mangaluru',
+        engineType: 'Electric Express Engine',
+        maxSpeed: 110,
+        liveSpeed: 92,
+        currentDelay: 29,
+        currentStationIndex: 2, // Past Salem Jn
+        progressBetweenStops: 0.40,
+        defaultWeather: 'CLEAR',
+        defaultTraffic: 'MODERATE',
+        stations: [
+          { code: 'MAS', name: 'MGR Chennai Central', dist: 0, sta: '20:20', buffer: 0, passed: true, actual: '20:20', signal: 'CLEAR' },
+          { code: 'KPD', name: 'Katpadi Jn', dist: 130, sta: '22:13', buffer: 3, passed: true, actual: '22:28', signal: 'CLEAR' },
+          { code: 'SA',  name: 'Salem Jn', dist: 334, sta: '01:07', buffer: 4, passed: true, actual: '01:36', signal: 'CLEAR' },
+          { code: 'ED',  name: 'Erode Jn', dist: 396, sta: '02:05', buffer: 5, passed: false, signal: 'SLOW_AHEAD' },
+          { code: 'PGT', name: 'Palakkad Jn', dist: 551, sta: '04:32', buffer: 5, passed: false, signal: 'CLEAR' },
+          { code: 'CLT', name: 'Kozhikode Main', dist: 693, sta: '07:12', buffer: 6, passed: false, signal: 'CLEAR' },
+          { code: 'MAQ', name: 'Mangaluru Central', dist: 901, sta: '11:30', buffer: 14, passed: false, signal: 'CLEAR' },
+        ],
+      },
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE & STEP ROUTER
+    // =========================================================================
+    const STEP_ROUTES = {
+      1: 'login',
+      2: 'fleet',
+      3: 'forecast',
+      4: 'simulator',
+    };
+
+    const HASH_TO_STEP = {
+      login: 1,
+      fleet: 2,
+      forecast: 3,
+      simulator: 4,
+    };
+
+    const state = {
+      currentStep: 1,
+      selectedTrainNo: '12675',
+      loginRoleChoice: 'PASSENGER',
+      user: {
+        signedIn: false,
+        role: 'PASSENGER',
+        name: 'Guest Visitor',
+      },
+      simWeather: 'CLEAR',
+      latestP3Forecast: null,
+    };
+
+    function getActiveTrain() {
+      return TRAINS.find((t) => t.number === state.selectedTrainNo) || TRAINS[0];
+    }
+
+    function goToStep(stepNumber, trainNumber = null) {
+      if (trainNumber) {
+        state.selectedTrainNo = trainNumber;
+      }
+      // Automatically assign guest passenger session if user clicks Step 2/3/4 directly
+      if (stepNumber > 1 && !state.user.signedIn) {
+        state.user = {
+          signedIn: true,
+          role: 'PASSENGER',
+          name: 'Guest Passenger',
+        };
+      }
+      const hashName = STEP_ROUTES[stepNumber] || 'login';
+      if (window.location.hash !== `#${hashName}`) {
+        window.location.hash = `#${hashName}`;
+      } else {
+        renderStepPage(stepNumber);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function syncFromHash() {
+      const cleanHash = (window.location.hash || '#login').replace('#', '').toLowerCase();
+      const step = HASH_TO_STEP[cleanHash] || 1;
+      if (step > 1 && !state.user.signedIn) {
+        state.user = { signedIn: true, role: 'PASSENGER', name: 'Guest Passenger' };
+      }
+      renderStepPage(step);
+    }
+
+    function renderStepPage(step) {
+      state.currentStep = step;
+
+      // Toggle Page Visibility
+      document.getElementById('page-login').classList.toggle('hidden', step !== 1);
+      document.getElementById('page-fleet').classList.toggle('hidden', step !== 2);
+      document.getElementById('page-forecast').classList.toggle('hidden', step !== 3);
+      document.getElementById('page-simulator').classList.toggle('hidden', step !== 4);
+
+      // Update Top 4-Step Stepper Visual State
+      for (let i = 1; i <= 4; i++) {
+        const btn = document.getElementById(`stepper-btn-${i}`);
+        const badge = document.getElementById(`stepper-num-${i}`);
+        if (i === step) {
+          btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition border border-cyan-400 bg-cyan-500/15 text-cyan-300 shadow-sm';
+          badge.className = 'w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-extrabold bg-cyan-400 text-slate-950';
+        } else if (i < step) {
+          btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20';
+          badge.className = 'w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-extrabold bg-emerald-400 text-slate-950';
+        } else {
+          btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200 hover:border-slate-700';
+          badge.className = 'w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-extrabold bg-slate-800 text-slate-400';
+        }
+      }
+
+      // Update Header User Info
+      updateHeaderUserDisplay();
+
+      // Render Active Page Content
+      if (step === 2) {
+        renderFleetTable();
+      } else if (step === 3) {
+        populateTrainSwitchers();
+        renderPage3Forecast();
+      } else if (step === 4) {
+        populateTrainSwitchers();
+        loadTrainIntoSimulator();
+      }
+    }
+
+    function updateHeaderUserDisplay() {
+      const desktopName = document.getElementById('desktop-user-name');
+      const desktopRole = document.getElementById('desktop-user-role');
+      const desktopExit = document.getElementById('desktop-signout-btn');
+      const mobileActions = document.getElementById('mobile-user-actions');
+      const mobileLabel = document.getElementById('mobile-user-label');
+
+      if (state.user.signedIn) {
+        const roleFriendly = state.user.role === 'STAFF' ? 'Railway Control Staff' : 'Train Passenger';
+        desktopName.textContent = state.user.name;
+        desktopRole.textContent = roleFriendly;
+        desktopExit.classList.remove('hidden');
+
+        mobileActions.classList.remove('hidden');
+        mobileActions.classList.add('flex');
+        mobileLabel.textContent = state.user.role === 'STAFF' ? 'Staff' : 'Passenger';
+      } else {
+        desktopName.textContent = 'Guest Visitor';
+        desktopRole.textContent = 'Step 1: Choose Role';
+        desktopExit.classList.add('hidden');
+
+        mobileActions.classList.add('hidden');
+        mobileActions.classList.remove('flex');
+      }
+    }
+
+    // =========================================================================
+    // 3. PAGE 1: SIGN-IN & ROLE SELECTION HANDLERS
+    // =========================================================================
+    function selectRoleChoice(role) {
+      state.loginRoleChoice = role;
+      const btnPass = document.getElementById('role-btn-passenger');
+      const btnStaff = document.getElementById('role-btn-staff');
+      const idLabel = document.getElementById('signin-id-label');
+      const pinLabel = document.getElementById('signin-pin-label');
+      const idInput = document.getElementById('signin-id-input');
+      const pinInput = document.getElementById('signin-pin-input');
+
+      if (role === 'PASSENGER') {
+        btnPass.className = 'py-2.5 px-3 rounded-xl text-xs font-extrabold border-2 border-cyan-400 bg-cyan-500/15 text-cyan-300 transition flex items-center justify-center gap-2';
+        btnStaff.className = 'py-2.5 px-3 rounded-xl text-xs font-bold border-2 border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200 transition flex items-center justify-center gap-2';
+        idLabel.textContent = 'Your Name or 10-Digit PNR Number';
+        pinLabel.textContent = 'Train Number (Optional)';
+        idInput.value = 'PNR-4519820';
+        pinInput.value = '12675';
+      } else {
+        btnStaff.className = 'py-2.5 px-3 rounded-xl text-xs font-extrabold border-2 border-cyan-400 bg-cyan-500/15 text-cyan-300 transition flex items-center justify-center gap-2';
+        btnPass.className = 'py-2.5 px-3 rounded-xl text-xs font-bold border-2 border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200 transition flex items-center justify-center gap-2';
+        idLabel.textContent = 'Staff ID or Station Name';
+        pinLabel.textContent = 'Access PIN';
+        idInput.value = 'Staff #104 (Salem)';
+        pinInput.value = '2026';
+      }
+    }
+
+    function instantLogin(role, displayName) {
+      state.user = {
+        signedIn: true,
+        role,
+        name: displayName,
+      };
+      showToast(`Signed in as ${displayName}`);
+      goToStep(2);
+    }
+
+    function handleCustomLogin(event) {
+      event.preventDefault();
+      const enteredName = document.getElementById('signin-id-input').value.trim() || 'Guest User';
+      const enteredTrain = document.getElementById('signin-pin-input').value.trim();
+      if (TRAINS.some((t) => t.number === enteredTrain)) {
+        state.selectedTrainNo = enteredTrain;
+      }
+      state.user = {
+        signedIn: true,
+        role: state.loginRoleChoice,
+        name: enteredName,
+      };
+      showToast(`Welcome, ${enteredName}!`);
+      goToStep(2);
+    }
+
+    function signOutUser() {
+      state.user = {
+        signedIn: false,
+        role: 'PASSENGER',
+        name: 'Guest Visitor',
+      };
+      showToast('Signed out. Returned to Step 1.');
+      goToStep(1);
+    }
+
+    // =========================================================================
+    // 4. TIME & ACCURATE ARRIVAL CALCULATION ENGINE
+    // =========================================================================
+    function timeToMinutes(hhmm) {
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function minutesToTime(totalMins) {
+      let wrapped = Math.round(totalMins) % 1440;
+      if (wrapped < 0) wrapped += 1440;
+      const h = Math.floor(wrapped / 60);
+      const m = wrapped % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function calculateTrainForecast(train, options) {
+      const {
+        currentDelay,
+        weather,
+        traffic,
+        speedLimit,
+        stopSpeed,
+        useRecoverySpeed,
+      } = options;
+
+      const lastPassed = train.stations[train.currentStationIndex];
+      const finalStation = train.stations[train.stations.length - 1];
+      const remainingDist = Math.max(1, finalStation.dist - lastPassed.dist);
+
+      // Weather impact in minutes
+      const weatherMins =
+        weather === 'CLEAR' ? 0 :
+        weather === 'MONSOON' ? Math.round(remainingDist * 0.025) :
+        weather === 'FOG' ? Math.round(remainingDist * 0.06) :
+        Math.round(remainingDist * 0.032); // BUCKLING / Extreme Heat
+
+      // Track traffic impact in minutes
+      const trafficMins =
+        traffic === 'LOW' ? -4 :
+        traffic === 'MODERATE' ? 0 :
+        11;
+
+      // Speed limit zone impact in minutes
+      const speedLimitMins =
+        speedLimit === 'NONE' ? 0 :
+        speedLimit === 'PSR_45' ? 6 : 13;
+
+      let totalBufferRecovered = 0;
+      let totalStopChange = 0;
+
+      const stationForecasts = train.stations.map((st, idx) => {
+        const scheduledMins = timeToMinutes(st.sta);
+
+        if (st.passed) {
+          const actualMins = timeToMinutes(st.actual);
+          const actualDelay = actualMins - scheduledMins;
+          return {
+            ...st,
+            standardTime: st.actual,
+            smartTime: st.actual,
+            standardDelay: actualDelay,
+            smartDelay: actualDelay,
+            margin: 0,
+          };
+        }
+
+        const distAhead = Math.max(10, st.dist - lastPassed.dist);
+        const progressRatio = Math.min(1, distAhead / remainingDist);
+
+        // Built-in schedule buffer & high-speed engine catch-up
+        const engineBoost = train.maxSpeed >= 130 ? 1.15 : 0.95;
+        const stationRecovery = useRecoverySpeed ? st.buffer * engineBoost : 0;
+        totalBufferRecovered += stationRecovery;
+
+        // Station stop speed adjustment
+        const isLastStop = idx === train.stations.length - 1;
+        if (!isLastStop) {
+          totalStopChange += stopSpeed === -1 ? -1.5 : stopSpeed === 1 ? 2.0 : 0;
+        }
+
+        const externalDelay = Math.round((weatherMins + trafficMins + speedLimitMins) * progressRatio);
+        const rawSmartDelay = currentDelay - totalBufferRecovered + totalStopChange + externalDelay;
+        const smartDelay = Math.round(Math.max(0, rawSmartDelay));
+        const standardDelay = Math.round(currentDelay);
+
+        const margin = Math.max(
+          2,
+          Math.round(
+            2 +
+              progressRatio * 2 +
+              (weather !== 'CLEAR' ? 2 : 0) +
+              (traffic === 'HIGH_JUNCTION' ? 2 : 0) +
+              (speedLimit !== 'NONE' ? 1 : 0)
+          )
+        );
+
+        return {
+          ...st,
+          standardTime: minutesToTime(scheduledMins + standardDelay),
+          smartTime: minutesToTime(scheduledMins + smartDelay),
+          standardDelay,
+          smartDelay,
+          margin,
+        };
+      });
+
+      const finalStop = stationForecasts[stationForecasts.length - 1];
+      const minutesSavedVsStandard = finalStop.standardDelay - finalStop.smartDelay;
+
+      return {
+        train,
+        currentDelay,
+        remainingDist,
+        stationForecasts,
+        finalStop,
+        minutesSavedVsStandard,
+        breakdown: {
+          recoverySpeed: useRecoverySpeed ? -Math.round(totalBufferRecovered) : 0,
+          stationStops: Math.round(totalStopChange),
+          weather: weatherMins,
+          traffic: trafficMins,
+          speedLimit: speedLimitMins,
+        },
+      };
+    }
+
+    function changeActiveTrain(trainNumber) {
+      state.selectedTrainNo = trainNumber;
+      if (state.currentStep === 3) {
+        renderPage3Forecast();
+      } else if (state.currentStep === 4) {
+        loadTrainIntoSimulator();
+      }
+    }
+
+    function populateTrainSwitchers() {
+      const optionsHtml = TRAINS.map(
+        (t) => `<option value="${t.number}" ${t.number === state.selectedTrainNo ? 'selected' : ''}>${t.number} — ${t.name}</option>`
+      ).join('');
+
+      const p3Sel = document.getElementById('p3-train-switcher');
+      const p4Sel = document.getElementById('p4-train-switcher');
+      if (p3Sel) p3Sel.innerHTML = optionsHtml;
+      if (p4Sel) p4Sel.innerHTML = optionsHtml;
+    }
+
+    // =========================================================================
+    // 5. PAGE 2: LIVE TRAIN OVERVIEW TABLE
+    // =========================================================================
+    function renderFleetTable() {
+      const tbody = document.getElementById('fleet-table-body');
+      if (!tbody) return;
+
+      const query = (document.getElementById('fleet-search')?.value || '').trim().toLowerCase();
+      const statusFilter = document.getElementById('fleet-status-filter')?.value || 'ALL';
+
+      const filtered = TRAINS.map((train) => {
+        const forecast = calculateTrainForecast(train, {
+          currentDelay: train.currentDelay,
+          weather: train.defaultWeather,
+          traffic: train.defaultTraffic,
+          speedLimit: 'NONE',
+          stopSpeed: -1,
+          useRecoverySpeed: true,
+        });
+
+        let statusKey = 'MAKING_UP';
+        if (forecast.finalStop.smartDelay <= 5) statusKey = 'ON_TIME';
+        else if (forecast.finalStop.smartDelay > 20) statusKey = 'DELAYED';
+
+        return { train, forecast, statusKey };
+      }).filter(({ train, statusKey }) => {
+        const matchesQuery =
+          !query ||
+          train.number.toLowerCase().includes(query) ||
+          train.name.toLowerCase().includes(query) ||
+          train.stations.some((s) => s.name.toLowerCase().includes(query) || s.code.toLowerCase().includes(query));
+        const matchesStatus = statusFilter === 'ALL' || statusKey === statusFilter;
+        return matchesQuery && matchesStatus;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-10 px-4 text-center text-sm text-slate-400">
+              No trains match your search. Try clearing the search box or choosing "All Trains".
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map(({ train, forecast, statusKey }) => {
+          const nextStop = train.stations[Math.min(train.currentStationIndex + 1, train.stations.length - 1)];
+          const dest = forecast.finalStop;
+
+          const statusPill =
+            statusKey === 'ON_TIME'
+              ? `<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">On Time</span>`
+              : statusKey === 'MAKING_UP'
+              ? `<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Making Up Time</span>`
+              : `<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Delayed</span>`;
+
+          const savedDisplay =
+            forecast.minutesSavedVsStandard > 0
+              ? `<span class="font-mono font-extrabold text-emerald-400">${forecast.minutesSavedVsStandard} mins saved</span>`
+              : `<span class="font-mono text-slate-400">0 mins</span>`;
+
+          return `
+            <tr onclick="goToStep(3, '${train.number}')" class="hover:bg-slate-800/60 cursor-pointer transition-colors group">
+              <td class="py-4 px-4">
+                <div class="flex items-center gap-2.5">
+                  <span class="px-2.5 py-0.5 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-mono text-xs font-extrabold">${train.number}</span>
+                  <span class="font-bold text-white group-hover:text-cyan-300 transition">${train.name}</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">${train.origin} → ${train.destination}</p>
+              </td>
+
+              <td class="py-4 px-3">
+                <p class="text-slate-200 font-semibold">Approaching ${nextStop.name}</p>
+                <div class="flex items-center gap-2 mt-1">
+                  <span class="text-xs font-mono font-bold text-emerald-400">${train.liveSpeed} km/h</span>
+                  <span class="text-slate-600">•</span>
+                  ${statusPill}
+                </div>
+              </td>
+
+              <td class="py-4 px-3 text-center font-mono font-semibold text-slate-300">
+                ${dest.sta}
+              </td>
+
+              <td class="py-4 px-3 text-center font-mono text-amber-300">
+                ${dest.standardTime}
+                <span class="block text-[11px] text-amber-300/70">+${dest.standardDelay}m</span>
+              </td>
+
+              <td class="py-4 px-3 text-center">
+                <span class="font-mono font-extrabold text-cyan-300 text-base">${dest.smartTime}</span>
+                <span class="block text-[11px] text-slate-400">±${dest.margin} mins</span>
+              </td>
+
+              <td class="py-4 px-3 text-center">
+                ${savedDisplay}
+              </td>
+
+              <td class="py-4 px-4 text-right">
+                <button type="button" onclick="event.stopPropagation(); goToStep(3, '${train.number}')"
+                  class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-800 group-hover:bg-cyan-500 text-cyan-300 group-hover:text-slate-950 border border-slate-700 group-hover:border-cyan-400 transition">
+                  View Details →
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // 6. PAGE 3: ARRIVAL FORECAST, ROUTE MAP & DELAY TREND CANVAS
+    // =========================================================================
+    function renderPage3Forecast() {
+      const train = getActiveTrain();
+      const forecast = calculateTrainForecast(train, {
+        currentDelay: train.currentDelay,
+        weather: train.defaultWeather,
+        traffic: train.defaultTraffic,
+        speedLimit: 'NONE',
+        stopSpeed: -1,
+        useRecoverySpeed: true,
+      });
+
+      state.latestP3Forecast = forecast;
+      const dest = forecast.finalStop;
+
+      // Update Heading & 4 Plain-English Arrival Cards
+      document.getElementById('p3-train-heading').textContent = `${train.number} — ${train.name}`;
+      document.getElementById('p3-train-route').textContent = `${train.origin} → ${train.destination} • Currently running at ${train.liveSpeed} km/h`;
+
+      document.getElementById('p3-card-scheduled').textContent = dest.sta;
+      document.getElementById('p3-card-dest').textContent = `Official timetable at ${train.destShort}`;
+
+      document.getElementById('p3-card-standard').textContent = dest.standardTime;
+      document.getElementById('p3-card-standard-sub').textContent = `Assumes +${dest.standardDelay} mins delay stays fixed`;
+
+      document.getElementById('p3-card-smart').textContent = dest.smartTime;
+      document.getElementById('p3-card-smart-sub').textContent =
+        dest.smartDelay === 0 ? 'Expected right on time!' : `Only +${dest.smartDelay} mins late (±${dest.margin} mins)`;
+
+      const saved = Math.max(0, forecast.minutesSavedVsStandard);
+      document.getElementById('p3-card-saved').textContent = `${saved} mins`;
+      document.getElementById('p3-card-saved-sub').textContent =
+        saved > 0 ? 'Earlier than standard estimate' : 'Matches standard timetable';
+
+      renderRouteInfographic(train, forecast.stationForecasts);
+      renderPage3StationTable(forecast.stationForecasts);
+      drawPage3DelayCanvas(forecast.stationForecasts);
+    }
+
+    function renderRouteInfographic(train, stationForecasts) {
+      const container = document.getElementById('p3-route-infographic');
+      if (!container) return;
+
+      const totalStops = stationForecasts.length;
+      const stepPct = 100 / Math.max(1, totalStops - 1);
+      const liveTrainPct = Math.min(96, (train.currentStationIndex + train.progressBetweenStops) * stepPct);
+
+      const stopsHtml = stationForecasts
+        .map((st, idx) => {
+          const leftPct = idx * stepPct;
+
+          const signalDot =
+            st.signal === 'CLEAR'
+              ? 'bg-emerald-400'
+              : st.signal === 'SLOW_AHEAD'
+              ? 'bg-amber-400'
+              : 'bg-rose-400';
+
+          const signalWord =
+            st.signal === 'CLEAR'
+              ? 'Clear Track'
+              : st.signal === 'SLOW_AHEAD'
+              ? 'Slow Ahead'
+              : 'Caution';
+
+          const markerNode = st.passed
+            ? `<div class="w-6 h-6 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center shadow-md border-2 border-slate-950 z-10" title="Completed Stop">
+                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                   <polyline points="20 6 9 17 4 12" />
+                 </svg>
+               </div>`
+            : `<div class="w-5 h-5 rounded-full bg-slate-900 border-4 border-cyan-400 z-10" title="Upcoming Stop"></div>`;
+
+          return `
+            <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 flex flex-col items-center w-28 text-center" style="left: ${leftPct}%">
+              <!-- Top Signal Label -->
+              <div class="mb-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-950 border border-slate-800 text-[10px] font-semibold text-slate-300">
+                <span class="w-2 h-2 rounded-full ${signalDot}"></span>
+                <span>${st.passed ? 'Completed' : signalWord}</span>
+              </div>
+
+              ${markerNode}
+
+              <!-- Bottom Station Name & Arrival Time -->
+              <div class="mt-2">
+                <p class="text-xs font-bold ${st.passed ? 'text-slate-400' : 'text-white'} truncate max-w-[105px]">${st.name}</p>
+                <p class="font-mono text-xs font-extrabold ${st.passed ? 'text-slate-500' : 'text-cyan-300'} mt-0.5">${st.smartTime}</p>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      container.innerHTML = `
+        <div class="relative h-32 flex items-center mx-10">
+          <!-- Track Line -->
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-emerald-400 to-cyan-400 rounded-full transition-all duration-500" style="width: ${liveTrainPct}%"></div>
+          </div>
+
+          <!-- Live GPS Train Badge -->
+          <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 z-20 flex flex-col items-center" style="left: ${liveTrainPct}%">
+            <div class="mb-10 px-2.5 py-1 rounded-lg bg-cyan-400 text-slate-950 font-extrabold text-[11px] shadow-lg whitespace-nowrap">
+              🚆 ${train.liveSpeed} km/h
+            </div>
+            <div class="relative train-beacon w-7 h-7 rounded-full bg-cyan-400 text-slate-950 flex items-center justify-center border-2 border-slate-950 shadow-lg -mt-9">
+              <span class="text-xs font-extrabold">●</span>
+            </div>
+          </div>
+
+          ${stopsHtml}
+        </div>
+      `;
+    }
+
+    function renderPage3StationTable(stationForecasts) {
+      const tbody = document.getElementById('p3-station-tbody');
+      if (!tbody) return;
+
+      tbody.innerHTML = stationForecasts
+        .map((st) => {
+          let statusBadge = '';
+          if (st.passed) {
+            statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400">Departed</span>`;
+          } else if (st.smartDelay <= 5) {
+            statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">On Time</span>`;
+          } else if (st.smartDelay < st.standardDelay) {
+            statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Making Up Time (+${st.smartDelay}m)</span>`;
+          } else {
+            statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Delayed (+${st.smartDelay}m)</span>`;
+          }
+
+          return `
+            <tr class="${st.passed ? 'opacity-60' : 'hover:bg-slate-800/50'} transition-colors">
+              <td class="py-3.5 px-4">
+                <span class="font-bold text-white">${st.name}</span>
+                <span class="text-xs text-slate-400 ml-1.5">(${st.code})</span>
+              </td>
+              <td class="py-3.5 px-3 text-right font-mono text-slate-400">${st.dist} km</td>
+              <td class="py-3.5 px-3 text-center font-mono text-slate-300">${st.sta}</td>
+              <td class="py-3.5 px-3 text-center font-mono text-amber-300">${st.standardTime}</td>
+              <td class="py-3.5 px-3 text-center font-mono font-extrabold text-cyan-300">
+                ${st.smartTime}
+                ${!st.passed ? `<span class="block text-[11px] font-normal text-slate-400">±${st.margin} mins</span>` : ''}
+              </td>
+              <td class="py-3.5 px-4 text-right">${statusBadge}</td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function drawPage3DelayCanvas(stationForecasts) {
+      const canvas = document.getElementById('p3-delay-canvas');
+      if (!canvas) return;
+      const box = canvas.parentElement.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = box.width * dpr;
+      canvas.height = box.height * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const width = box.width;
+      const height = box.height;
+      ctx.clearRect(0, 0, width, height);
+
+      const pad = { top: 26, right: 32, bottom: 48, left: 68 };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+
+      const maxDelay = Math.max(20, Math.ceil(Math.max(...stationForecasts.map((s) => Math.max(s.standardDelay, s.smartDelay + s.margin))) / 10) * 10);
+
+      const getX = (idx) => pad.left + (idx / Math.max(1, stationForecasts.length - 1)) * plotW;
+      const getY = (mins) => pad.top + plotH - (mins / maxDelay) * plotH;
+
+      // Y-Axis Title ("Minutes Late")
+      ctx.save();
+      ctx.translate(16, pad.top + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 11px "Inter", sans-serif';
+      ctx.fillText('Minutes Late', 0, 0);
+      ctx.restore();
+
+      // Horizontal Grid Lines & Y-Axis Ticks
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      const steps = 4;
+      for (let i = 0; i <= steps; i++) {
+        const val = Math.round((maxDelay / steps) * i);
+        const y = getY(val);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(width - pad.right, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText(`${val}m`, pad.left - 10, y);
+      }
+
+      // Shaded Confidence Area around Smart AI Line
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.14)';
+      ctx.beginPath();
+      stationForecasts.forEach((st, i) => {
+        const x = getX(i);
+        const yTop = getY(Math.min(maxDelay, st.smartDelay + st.margin));
+        if (i === 0) ctx.moveTo(x, yTop);
+        else ctx.lineTo(x, yTop);
+      });
+      for (let i = stationForecasts.length - 1; i >= 0; i--) {
+        const st = stationForecasts[i];
+        ctx.lineTo(getX(i), getY(Math.max(0, st.smartDelay - st.margin)));
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // Standard Estimate Line (Dashed Amber)
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      stationForecasts.forEach((st, i) => {
+        const x = getX(i);
+        const y = getY(st.standardDelay);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Smart AI Forecast Line (Solid Cyan)
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      stationForecasts.forEach((st, i) => {
+        const x = getX(i);
+        const y = getY(st.smartDelay);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Station Points & X-Axis Labels
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      stationForecasts.forEach((st, i) => {
+        const x = getX(i);
+        const ySmart = getY(st.smartDelay);
+
+        // Station short name on X-Axis
+        const shortName = st.name.split(' ')[0];
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 11px "Inter", sans-serif';
+        ctx.fillText(shortName, x, height - pad.bottom + 8);
+
+        // Dot marker
+        ctx.beginPath();
+        ctx.arc(x, ySmart, 5, 0, Math.PI * 2);
+        ctx.fillStyle = st.passed ? '#34d399' : '#22d3ee';
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+
+      // X-Axis Title ("Stations Along Route")
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 11px "Inter", sans-serif';
+      ctx.fillText('Stations Along Route', pad.left + plotW / 2, height - 16);
+
+      // Plain-English Callout Annotation on Final Stop
+      const lastIdx = stationForecasts.length - 1;
+      const lastStop = stationForecasts[lastIdx];
+      const savedAtEnd = lastStop.standardDelay - lastStop.smartDelay;
+      if (savedAtEnd > 0) {
+        const endX = getX(lastIdx);
+        const endY = getY(lastStop.smartDelay);
+        ctx.fillStyle = '#34d399';
+        ctx.font = 'bold 11px "Inter", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(`Saves ${savedAtEnd} mins!`, endX, Math.max(12, endY - 20));
+      }
+    }
+
+    function downloadTimetableCSV() {
+      if (!state.latestP3Forecast) return;
+      const { train, stationForecasts } = state.latestP3Forecast;
+
+      const headers = ['Train Number', 'Train Name', 'Station', 'Distance (km)', 'Scheduled Arrival', 'Standard Estimate', 'Smart AI Arrival', 'Accuracy Margin (mins)'];
+      const rows = stationForecasts.map((s) => [
+        train.number,
+        `"${train.name}"`,
+        `"${s.name}"`,
+        s.dist,
+        s.sta,
+        s.standardTime,
+        s.smartTime,
+        s.passed ? 0 : s.margin,
+      ]);
+
+      const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `RAIL_PULSE_Timetable_${train.number}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded Timetable for ${train.number} (${train.name})`);
+    }
+
+    // =========================================================================
+    // 7. PAGE 4: INTERACTIVE "WHAT-IF" DELAY SIMULATOR
+    // =========================================================================
+    function loadTrainIntoSimulator() {
+      const train = getActiveTrain();
+      document.getElementById('p4-heading').textContent = `What-If Simulator: ${train.number} — ${train.name}`;
+      document.getElementById('sim-delay').value = train.currentDelay;
+      document.getElementById('sim-traffic').value = train.defaultTraffic;
+      document.getElementById('sim-speed-limit').value = 'NONE';
+      document.getElementById('sim-stops').value = '-1';
+      document.getElementById('sim-recovery-toggle').checked = true;
+      setSimWeather(train.defaultWeather, false);
+      updateSimulator();
+    }
+
+    function resetSimulatorToLive() {
+      loadTrainIntoSimulator();
+      showToast('Simulator reset to current live conditions');
+    }
+
+    function setSimWeather(weatherCode, triggerUpdate = true) {
+      state.simWeather = weatherCode;
+      document.querySelectorAll('.sim-weather-btn').forEach((btn) => {
+        const isActive = btn.dataset.simWeather === weatherCode;
+        btn.className = `sim-weather-btn p-3 rounded-xl text-xs sm:text-sm font-bold border text-left flex items-center gap-2.5 transition ${
+          isActive
+            ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400 shadow-sm'
+            : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-slate-200'
+        }`;
+      });
+      if (triggerUpdate && state.currentStep === 4) {
+        updateSimulator();
+      }
+    }
+
+    function updateSimulator() {
+      const train = getActiveTrain();
+      const currentDelay = parseInt(document.getElementById('sim-delay').value, 10);
+      const traffic = document.getElementById('sim-traffic').value;
+      const speedLimit = document.getElementById('sim-speed-limit').value;
+      const stopSpeed = parseInt(document.getElementById('sim-stops').value, 10);
+      const useRecoverySpeed = document.getElementById('sim-recovery-toggle').checked;
+
+      // Update Friendly Slider Labels
+      document.getElementById('sim-delay-val').textContent =
+        currentDelay === 0 ? '0 mins (On Time)' : `${currentDelay} mins late`;
+
+      const stopLabels = {
+        '-1': 'Quick Stops (Saves 1.5m/stop)',
+        '0': 'Normal Stops (0 mins change)',
+        '1': 'Crowded Station Delays (+2m/stop)',
+      };
+      const stopLabelEl = document.getElementById('sim-stops-val');
+      stopLabelEl.textContent = stopLabels[String(stopSpeed)];
+      stopLabelEl.className =
+        stopSpeed === -1
+          ? 'font-semibold text-emerald-400 text-xs'
+          : stopSpeed === 0
+          ? 'font-semibold text-slate-400 text-xs'
+          : 'font-semibold text-amber-400 text-xs';
+
+      const simResult = calculateTrainForecast(train, {
+        currentDelay,
+        weather: state.simWeather,
+        traffic,
+        speedLimit,
+        stopSpeed,
+        useRecoverySpeed,
+      });
+
+      const dest = simResult.finalStop;
+      const saved = simResult.minutesSavedVsStandard;
+
+      // Update Before vs. After Cards
+      document.getElementById('sim-res-scheduled').textContent = dest.sta;
+      document.getElementById('sim-res-before').textContent = dest.standardTime;
+      document.getElementById('sim-res-before-sub').textContent =
+        dest.standardDelay === 0 ? 'On schedule' : `+${dest.standardDelay} mins late`;
+
+      document.getElementById('sim-res-after').textContent = dest.smartTime;
+      document.getElementById('sim-res-after-sub').textContent =
+        dest.smartDelay === 0 ? 'Arrives right on time!' : `+${dest.smartDelay} mins late (±${dest.margin}m)`;
+
+      // Update Plain-English Verdict Box
+      const verdictBox = document.getElementById('sim-verdict-box');
+      const verdictTitle = document.getElementById('sim-verdict-title');
+      const verdictDesc = document.getElementById('sim-verdict-desc');
+      const verdictBadge = document.getElementById('sim-verdict-badge');
+
+      if (saved > 0) {
+        verdictBox.className = 'p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-between gap-3';
+        verdictTitle.className = 'text-sm font-extrabold text-emerald-300';
+        verdictTitle.textContent = `You Arrive ${saved} Minutes Earlier Than Standard Estimate`;
+        verdictDesc.textContent = 'Recovery speed and smooth stops successfully make up lost time.';
+        verdictBadge.className = 'text-lg font-extrabold font-mono text-emerald-300 shrink-0';
+        verdictBadge.textContent = `-${saved}m`;
+      } else if (saved < 0) {
+        const extra = Math.abs(saved);
+        verdictBox.className = 'p-4 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-between gap-3';
+        verdictTitle.className = 'text-sm font-extrabold text-amber-300';
+        verdictTitle.textContent = `Conditions Add ${extra} Extra Minutes of Delay`;
+        verdictDesc.textContent = 'Weather, busy junctions, or slow zones slow the train down further.';
+        verdictBadge.className = 'text-lg font-extrabold font-mono text-amber-300 shrink-0';
+        verdictBadge.textContent = `+${extra}m`;
+      } else {
+        verdictBox.className = 'p-4 rounded-xl bg-slate-800/80 border border-slate-700 flex items-center justify-between gap-3';
+        verdictTitle.className = 'text-sm font-extrabold text-slate-200';
+        verdictTitle.textContent = 'Arrival Time Matches Standard Estimate';
+        verdictDesc.textContent = 'Time saved and delays added balance each other out.';
+        verdictBadge.className = 'text-lg font-extrabold font-mono text-slate-300 shrink-0';
+        verdictBadge.textContent = '0m';
+      }
+
+      // Render Horizontal Bar Infographic ("What Affects Your Arrival Time?")
+      const factors = [
+        {
+          title: 'Extra Recovery Speed',
+          subtitle: 'Using schedule buffer time safely',
+          mins: simResult.breakdown.recoverySpeed,
+        },
+        {
+          title: 'Station Stop Speed',
+          subtitle: 'Quick boarding vs. crowded platforms',
+          mins: simResult.breakdown.stationStops,
+        },
+        {
+          title: 'Weather Conditions',
+          subtitle: 'Rain, fog, or extreme heat impact',
+          mins: simResult.breakdown.weather,
+        },
+        {
+          title: 'Track Traffic Ahead',
+          subtitle: 'Green signals vs. junction waiting',
+          mins: simResult.breakdown.traffic,
+        },
+        {
+          title: 'Speed Limit Zones',
+          subtitle: 'Track maintenance or bridge caution',
+          mins: simResult.breakdown.speedLimit,
+        },
+      ];
+
+      document.getElementById('sim-factors-infographic').innerHTML = factors
+        .map((item) => {
+          const isSaved = item.mins < 0;
+          const isNeutral = item.mins === 0;
+          const barWidth = isNeutral ? 4 : Math.min(100, Math.abs(item.mins) * 5);
+          const barColor = isSaved ? 'bg-emerald-400' : isNeutral ? 'bg-slate-700' : 'bg-amber-400';
+          const badgeText = isSaved
+            ? `Saves ${Math.abs(item.mins)} mins`
+            : isNeutral
+            ? 'No change'
+            : `Adds +${item.mins} mins`;
+          const badgeColor = isSaved
+            ? 'text-emerald-400'
+            : isNeutral
+            ? 'text-slate-400'
+            : 'text-amber-400';
+
+          return `
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="text-xs sm:text-sm font-bold text-white">${item.title}</span>
+                  <span class="text-xs text-slate-400 block sm:inline sm:ml-2">${item.subtitle}</span>
+                </div>
+                <span class="text-xs font-extrabold font-mono ${badgeColor} shrink-0">${badgeText}</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${barWidth}%"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // 8. TOAST NOTIFICATIONS, LIVE CLOCK & INITIALIZATION
+    // =========================================================================
+    function showToast(message) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-msg').textContent = message;
+      box.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => {
+        box.classList.add('translate-y-20', 'opacity-0');
+      }, 2800);
+    }
+
+    function updateClock() {
+      const el = document.getElementById('fleet-live-clock');
+      if (el) {
+        el.textContent = new Date().toTimeString().split(' ')[0];
+      }
+    }
+
+    window.onload = function () {
+      selectRoleChoice('PASSENGER');
+      updateClock();
+      window.addEventListener('hashchange', syncFromHash);
+      syncFromHash();
+
+      setInterval(updateClock, 1000);
+
+      // Gentle live speed update on Page 3
+      setInterval(() => {
+        if (state.currentStep !== 3) return;
+        const train = getActiveTrain();
+        const delta = Math.floor(Math.random() * 5) - 2;
+        train.liveSpeed = Math.max(50, Math.min(train.maxSpeed, train.liveSpeed + delta));
+        const routeLine = document.getElementById('p3-train-route');
+        if (routeLine) {
+          routeLine.textContent = `${train.origin} → ${train.destination} • Currently running at ${train.liveSpeed} km/h`;
+        }
+      }, 2800);
+
+      // Redraw Canvas cleanly on resize
+      window.addEventListener('resize', () => {
+        if (state.currentStep === 3 && state.latestP3Forecast) {
+          drawPage3DelayCanvas(state.latestP3Forecast.stationForecasts);
+        }
+      });
+    };
+  </script>
+</body>
+</html>
